@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { one, q, run } from './db.js';
+import { one, run, pool } from './db.js';
 
 /* Demo content uses one free sample clip (Big Buck Bunny, Blender Foundation, CC BY)
    served from this server so playback works offline. Add your own licensed
@@ -72,27 +72,29 @@ export async function ensureSeed() {
 
   // genres
   for (const g of GENRES) {
-    if (!one('SELECT id FROM genres WHERE name = ?', g)) run('INSERT INTO genres (name) VALUES (?)', g);
+    if (!(await one('SELECT id FROM genres WHERE name = ?', g))) {
+      await run('INSERT INTO genres (name) VALUES (?)', g);
+    }
   }
 
-  if (!one('SELECT id FROM users WHERE email = ?', adminEmail)) {
-    run(
+  if (!(await one('SELECT id FROM users WHERE email = ?', adminEmail))) {
+    await run(
       'INSERT INTO users (email, password_hash, name, role) VALUES (?, ?, ?, ?)',
       adminEmail,
       await bcrypt.hash(adminPassword, 10),
       'AniVerse Admin',
       'ADMIN'
     );
-    const admin = one('SELECT * FROM users WHERE email = ?', adminEmail);
-    run('INSERT INTO profiles (user_id, name, is_default) VALUES (?, ?, 1)', admin.id, 'Admin');
+    const admin = await one('SELECT * FROM users WHERE email = ?', adminEmail);
+    await run('INSERT INTO profiles (user_id, name, is_default) VALUES (?, ?, 1)', admin.id, 'Admin');
     console.log(`[seed] admin created: ${adminEmail}`);
   }
 
-  if (one('SELECT COUNT(*) AS c FROM titles').c > 0) return;
+  if ((await one('SELECT COUNT(*) AS c FROM titles')).c > 0) return;
 
   let videoIndex = 0;
   for (const t of TITLES) {
-    const info = run(
+    const info = await run(
       `INSERT INTO titles (type, title, description, poster_url, banner_url, year, language, rating, age_rating, status, featured, views)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PUBLISHED', ?, ?)`,
       t.type,
@@ -109,19 +111,30 @@ export async function ensureSeed() {
     );
     const titleId = Number(info.lastInsertRowid);
     for (const name of t.genres) {
-      const g = one('SELECT id FROM genres WHERE name = ?', name);
-      if (g) run('INSERT OR IGNORE INTO title_genres (title_id, genre_id) VALUES (?, ?)', titleId, g.id);
+      const g = await one('SELECT id FROM genres WHERE name = ?', name);
+      if (g) {
+        await run(
+          'INSERT INTO title_genres (title_id, genre_id) VALUES (?, ?) ON CONFLICT DO NOTHING',
+          titleId,
+          g.id
+        );
+      }
     }
 
     let createdEpisodes = 0;
     let epNumber = 0;
     for (const season of t.seasons) {
-      const s = run('INSERT INTO seasons (title_id, number, name) VALUES (?, ?, ?)', titleId, season.number, `Season ${season.number}`);
+      const s = await run(
+        'INSERT INTO seasons (title_id, number, name) VALUES (?, ?, ?)',
+        titleId,
+        season.number,
+        `Season ${season.number}`
+      );
       const seasonId = Number(s.lastInsertRowid);
       for (let i = 1; i <= season.episodes; i += 1) {
         epNumber += 1;
         createdEpisodes += 1;
-        run(
+        await run(
           `INSERT INTO episodes (title_id, season_id, number, name, description, thumbnail_url, duration_sec,
              video_url, hls_url, subtitles, audios, published)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
@@ -145,7 +158,7 @@ export async function ensureSeed() {
       }
     }
     if (createdEpisodes === 0) {
-      run(
+      await run(
         `INSERT INTO episodes (title_id, season_id, number, name, description, thumbnail_url, duration_sec,
            video_url, hls_url, subtitles, audios, published)
          VALUES (?, NULL, 1, ?, ?, ?, ?, ?, NULL, '[]', ?, 1)`,
@@ -160,11 +173,24 @@ export async function ensureSeed() {
     }
   }
 
-  run('INSERT INTO notifications (user_id, title, body) VALUES (NULL, ?, ?)', 'New season added', 'Season 2 of Neon Blade: Last Ronin is live.');
+  await run(
+    'INSERT INTO notifications (user_id, title, body) VALUES (NULL, ?, ?)',
+    'New season added',
+    'Season 2 of Neon Blade: Last Ronin is live.'
+  );
   console.log('[seed] demo catalog created');
 }
 
 // Allow `npm run seed`
 if (import.meta.url === `file://${process.argv[1]}`) {
-  ensureSeed().then(() => console.log('Seed complete'));
+  ensureSeed()
+    .then(async () => {
+      console.log('Seed complete');
+      await pool.end();
+    })
+    .catch(async (err) => {
+      console.error('Seed failed:', err);
+      await pool.end();
+      process.exit(1);
+    });
 }

@@ -24,7 +24,7 @@ export function supporterUntil(user) {
 }
 
 /** Newest order the user can still pay, for one plan or for all plans. */
-export function openOrder(userId, plan) {
+export async function openOrder(userId, plan) {
   const where = "user_id = ? AND status IN ('PENDING', 'CLAIMED')";
   return plan
     ? one(`SELECT * FROM premium_orders WHERE ${where} AND plan = ? ORDER BY id DESC LIMIT 1`, userId, plan)
@@ -44,11 +44,11 @@ export function orderView(order) {
   };
 }
 
-export function createOrder(userId, planId) {
+export async function createOrder(userId, planId) {
   const plan = PLANS[planId];
   let reference = newReference();
-  while (one('SELECT id FROM premium_orders WHERE reference = ?', reference)) reference = newReference();
-  const info = run(
+  while (await one('SELECT id FROM premium_orders WHERE reference = ?', reference)) reference = newReference();
+  const info = await run(
     'INSERT INTO premium_orders (user_id, plan, amount_inr, reference) VALUES (?, ?, ?, ?)',
     userId,
     plan.id,
@@ -59,14 +59,19 @@ export function createOrder(userId, planId) {
 }
 
 /** Add the paid days on top of the running period, never on top of a past date. */
-export function grantPremium(order) {
+export async function grantPremium(order) {
   const plan = PLANS[order.plan];
-  const user = one('SELECT * FROM users WHERE id = ?', order.user_id);
+  const user = await one('SELECT * FROM users WHERE id = ?', order.user_id);
   const base = Math.max(Date.now(), Date.parse(user.premium_until || '') || 0);
   const until = new Date(base + plan.days * DAY_MS).toISOString();
-  run('UPDATE users SET premium_until = ? WHERE id = ?', until, user.id);
-  run("UPDATE premium_orders SET status = 'PAID', paid_at = ?, premium_until = ? WHERE id = ?", nowIso(), until, order.id);
-  run(
+  await run('UPDATE users SET premium_until = ? WHERE id = ?', until, user.id);
+  await run(
+    "UPDATE premium_orders SET status = 'PAID', paid_at = ?, premium_until = ? WHERE id = ?",
+    nowIso(),
+    until,
+    order.id
+  );
+  await run(
     'INSERT INTO notifications (user_id, title, body) VALUES (?, ?, ?)',
     user.id,
     'Premium is active',

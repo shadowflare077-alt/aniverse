@@ -1,27 +1,30 @@
 import { Router } from 'express';
 import { one, q, run } from '../db.js';
+import { ah } from '../async-handler.js';
 import { mapTitle, TITLE_SELECT, getTitleDetail } from '../catalog-helpers.js';
 
 const router = Router();
 
-const published = (extra = '', ...params) =>
-  q(`${TITLE_SELECT} WHERE t.status = 'PUBLISHED' ${extra}`, ...params).map(mapTitle);
+async function published(extra = '', ...params) {
+  const rows = await q(`${TITLE_SELECT} WHERE t.status = 'PUBLISHED' ${extra}`, ...params);
+  return rows.map(mapTitle);
+}
 
-router.get('/home', (req, res) => {
-  const genres = q('SELECT * FROM genres ORDER BY name');
+router.get('/home', ah(async (req, res) => {
+  const genres = await q('SELECT * FROM genres ORDER BY name');
   const sections = {
-    featured: published('AND t.featured = 1 ORDER BY t.created_at DESC LIMIT 6'),
-    trending: published('ORDER BY t.views DESC, t.rating DESC LIMIT 12'),
-    recentlyAdded: published('ORDER BY t.created_at DESC LIMIT 12'),
-    popularMovies: published("AND t.type = 'MOVIE' ORDER BY t.views DESC LIMIT 12"),
-    anime: published("AND t.type = 'ANIME' ORDER BY t.rating DESC LIMIT 12"),
+    featured: await published('AND t.featured = 1 ORDER BY t.created_at DESC LIMIT 6'),
+    trending: await published('ORDER BY t.views DESC, t.rating DESC LIMIT 12'),
+    recentlyAdded: await published('ORDER BY t.created_at DESC LIMIT 12'),
+    popularMovies: await published("AND t.type = 'MOVIE' ORDER BY t.views DESC LIMIT 12"),
+    anime: await published("AND t.type = 'ANIME' ORDER BY t.rating DESC LIMIT 12"),
     genres,
     continueWatching: [],
     recommended: [],
   };
 
   if (req.user) {
-    sections.continueWatching = q(
+    const historyRows = await q(
       `SELECT e.id AS episode_id, e.name AS episode_name, e.number AS episode_number,
               e.season_id, e.thumbnail_url, h.position_sec, h.duration_sec, h.updated_at, t.id AS title_id
          FROM history h
@@ -38,40 +41,45 @@ router.get('/home', (req, res) => {
         ORDER BY h.updated_at DESC LIMIT 12`,
       req.user.id,
       req.profileId
-    ).map((row) => {
-      const t = mapTitle(one(`${TITLE_SELECT} WHERE t.id = ?`, row.title_id));
-      return {
-        ...t,
-        progress: {
-          episodeId: row.episode_id,
-          episodeName: row.episode_name,
-          episodeNumber: row.episode_number,
-          thumbnailUrl: row.thumbnail_url,
-          positionSec: row.position_sec,
-          durationSec: row.duration_sec,
-          percent: row.duration_sec ? Math.min(100, Math.round((row.position_sec / row.duration_sec) * 100)) : 0,
-          updatedAt: row.updated_at,
-        },
-      };
-    });
+    );
+    sections.continueWatching = await Promise.all(
+      historyRows.map(async (row) => {
+        const t = mapTitle(await one(`${TITLE_SELECT} WHERE t.id = ?`, row.title_id));
+        return {
+          ...t,
+          progress: {
+            episodeId: row.episode_id,
+            episodeName: row.episode_name,
+            episodeNumber: row.episode_number,
+            thumbnailUrl: row.thumbnail_url,
+            positionSec: row.position_sec,
+            durationSec: row.duration_sec,
+            percent: row.duration_sec ? Math.min(100, Math.round((row.position_sec / row.duration_sec) * 100)) : 0,
+            updatedAt: row.updated_at,
+          },
+        };
+      })
+    );
 
-    const favouriteGenres = q(
-      `SELECT tg.genre_id FROM title_genres tg
-        WHERE tg.title_id IN (
-          SELECT e.title_id FROM history h JOIN episodes e ON e.id = h.episode_id
-           WHERE h.user_id = ? AND h.profile_id = ?
-          UNION
-          SELECT title_id FROM ratings WHERE user_id = ? AND score >= 7
-        )
-        GROUP BY tg.genre_id ORDER BY COUNT(*) DESC LIMIT 4`,
-      req.user.id,
-      req.profileId,
-      req.user.id
+    const favouriteGenres = (
+      await q(
+        `SELECT tg.genre_id FROM title_genres tg
+          WHERE tg.title_id IN (
+            SELECT e.title_id FROM history h JOIN episodes e ON e.id = h.episode_id
+             WHERE h.user_id = ? AND h.profile_id = ?
+            UNION
+            SELECT title_id FROM ratings WHERE user_id = ? AND score >= 7
+          )
+          GROUP BY tg.genre_id ORDER BY COUNT(*) DESC LIMIT 4`,
+        req.user.id,
+        req.profileId,
+        req.user.id
+      )
     ).map((r) => r.genre_id);
 
     if (favouriteGenres.length) {
       const placeholders = favouriteGenres.map(() => '?').join(',');
-      sections.recommended = published(
+      sections.recommended = await published(
         `AND t.id IN (SELECT title_id FROM title_genres WHERE genre_id IN (${placeholders}))
          AND t.id NOT IN (SELECT e.title_id FROM history h JOIN episodes e ON e.id = h.episode_id
                            WHERE h.user_id = ? AND h.profile_id = ?)
@@ -87,17 +95,17 @@ router.get('/home', (req, res) => {
   }
 
   res.json(sections);
-});
+}));
 
-router.get('/genres', (_req, res) => res.json(q('SELECT * FROM genres ORDER BY name')));
+router.get('/genres', ah(async (_req, res) => res.json(await q('SELECT * FROM genres ORDER BY name'))));
 
-router.get('/titles', (req, res) => {
+router.get('/titles', ah(async (req, res) => {
   const { q: term, genre, language, year, type, sort = 'popular', page = '1', limit = '20' } = req.query;
   const where = ["t.status = 'PUBLISHED'"];
   const params = [];
 
   if (term) {
-    where.push('(t.title LIKE ? OR t.description LIKE ?)');
+    where.push('(t.title ILIKE ? OR t.description ILIKE ?)');
     params.push(`%${term}%`, `%${term}%`);
   }
   if (genre) {
@@ -128,52 +136,57 @@ router.get('/titles', (req, res) => {
   const pageSize = Math.min(50, Math.max(1, Number(limit) || 20));
   const offset = (pageNum - 1) * pageSize;
 
-  const total = one(
-    `SELECT COUNT(*) AS c FROM titles t WHERE ${where.join(' AND ')}`,
-    ...params
+  const total = (
+    await one(`SELECT COUNT(*) AS c FROM titles t WHERE ${where.join(' AND ')}`, ...params)
   ).c;
-  const items = q(
-    `${TITLE_SELECT} WHERE ${where.join(' AND ')} ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
-    ...params,
-    pageSize,
-    offset
+  const items = (
+    await q(
+      `${TITLE_SELECT} WHERE ${where.join(' AND ')} ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
+      ...params,
+      pageSize,
+      offset
+    )
   ).map(mapTitle);
 
   res.json({ total, page: pageNum, pageSize, items });
-});
+}));
 
-router.get('/search/suggest', (req, res) => {
+router.get('/search/suggest', ah(async (req, res) => {
   const term = String(req.query.q || '').trim();
   if (!term) return res.json({ titles: [], genres: [] });
   res.json({
-    titles: q(
-      `${TITLE_SELECT} WHERE t.status = 'PUBLISHED' AND t.title LIKE ? ORDER BY t.views DESC LIMIT 8`,
-      `%${term}%`
+    titles: (
+      await q(
+        `${TITLE_SELECT} WHERE t.status = 'PUBLISHED' AND t.title ILIKE ? ORDER BY t.views DESC LIMIT 8`,
+        `%${term}%`
+      )
     ).map((r) => ({ id: r.id, title: r.title, posterUrl: r.poster_url, year: r.year })),
-    genres: q('SELECT name FROM genres WHERE name LIKE ? LIMIT 5', `%${term}%`),
+    genres: await q('SELECT name FROM genres WHERE name ILIKE ? LIMIT 5', `%${term}%`),
   });
-});
+}));
 
-router.get('/titles/:id', (req, res) => {
-  const detail = getTitleDetail(Number(req.params.id));
+router.get('/titles/:id', ah(async (req, res) => {
+  const detail = await getTitleDetail(Number(req.params.id));
   if (!detail) return res.status(404).json({ error: 'Title not found' });
   if (detail.status !== 'PUBLISHED' && req.user?.role !== 'ADMIN') {
     return res.status(404).json({ error: 'Title not found' });
   }
-  const similar = q(
-    `${TITLE_SELECT} WHERE t.status = 'PUBLISHED' AND t.id != ?
-      AND t.id IN (SELECT tg.title_id FROM title_genres tg
-                    WHERE tg.genre_id IN (SELECT genre_id FROM title_genres WHERE title_id = ?))
-     ORDER BY t.views DESC LIMIT 8`,
-    detail.id,
-    detail.id
+  const similar = (
+    await q(
+      `${TITLE_SELECT} WHERE t.status = 'PUBLISHED' AND t.id != ?
+        AND t.id IN (SELECT tg.title_id FROM title_genres tg
+                      WHERE tg.genre_id IN (SELECT genre_id FROM title_genres WHERE title_id = ?))
+       ORDER BY t.views DESC LIMIT 8`,
+      detail.id,
+      detail.id
+    )
   ).map(mapTitle);
   res.json({ ...detail, similar });
-});
+}));
 
-router.post('/titles/:id/view', (req, res) => {
-  run('UPDATE titles SET views = views + 1 WHERE id = ?', Number(req.params.id));
+router.post('/titles/:id/view', ah(async (req, res) => {
+  await run('UPDATE titles SET views = views + 1 WHERE id = ?', Number(req.params.id));
   res.json({ message: 'ok' });
-});
+}));
 
 export default router;

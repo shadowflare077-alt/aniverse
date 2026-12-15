@@ -1,6 +1,6 @@
 import { q, one } from './db.js';
 
-const GENRE_LIST_SQL = `(SELECT group_concat(g.name, ',') FROM title_genres tg
+const GENRE_LIST_SQL = `(SELECT string_agg(g.name, ',') FROM title_genres tg
   JOIN genres g ON g.id = tg.genre_id WHERE tg.title_id = t.id) AS genre_names`;
 
 const EPISODE_COUNT_SQL = `(SELECT COUNT(*) FROM episodes e WHERE e.title_id = t.id AND e.published = 1) AS episode_count`;
@@ -50,18 +50,20 @@ export function mapEpisode(row) {
   };
 }
 
-export function getTitleDetail(id) {
-  const row = one(`${TITLE_SELECT} WHERE t.id = ?`, id);
+export async function getTitleDetail(id) {
+  const row = await one(`${TITLE_SELECT} WHERE t.id = ?`, id);
   if (!row) return null;
   const title = mapTitle(row);
-  const seasons = q('SELECT * FROM seasons WHERE title_id = ? ORDER BY number', id);
-  const episodes = q(
-    `SELECT e.*, s.number AS season_number FROM episodes e
-     LEFT JOIN seasons s ON s.id = e.season_id
-     WHERE e.title_id = ? ORDER BY COALESCE(s.number, 0), e.number`,
-    id
+  const seasons = await q('SELECT * FROM seasons WHERE title_id = ? ORDER BY number', id);
+  const episodes = (
+    await q(
+      `SELECT e.*, s.number AS season_number FROM episodes e
+       LEFT JOIN seasons s ON s.id = e.season_id
+       WHERE e.title_id = ? ORDER BY COALESCE(s.number, 0), e.number`,
+      id
+    )
   ).map(mapEpisode);
-  const ratings = one('SELECT COUNT(*) AS c, AVG(score) AS avg FROM ratings WHERE title_id = ?', id);
+  const ratings = await one('SELECT COUNT(*) AS c, AVG(score) AS avg FROM ratings WHERE title_id = ?', id);
   return {
     ...title,
     seasons: seasons.map((s) => ({
@@ -76,7 +78,7 @@ export function getTitleDetail(id) {
   };
 }
 
-export function isPublished(id) {
-  const row = one('SELECT status FROM titles WHERE id = ?', id);
+export async function isPublished(id) {
+  const row = await one('SELECT status FROM titles WHERE id = ?', id);
   return row?.status === 'PUBLISHED';
 }

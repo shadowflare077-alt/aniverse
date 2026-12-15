@@ -31,14 +31,14 @@ export function publicUser(u) {
 }
 
 /** Resolve a bearer token. Sets req.user (may be null) and req.profileId. */
-export function attachUser(req, _res, next) {
+export async function attachUser(req, _res, next) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   req.user = null;
   if (token) {
     try {
       const payload = jwt.verify(token, JWT_SECRET);
-      const user = one('SELECT * FROM users WHERE id = ?', payload.sub);
+      const user = await one('SELECT * FROM users WHERE id = ?', payload.sub);
       if (user) req.user = user;
     } catch {
       /* invalid token -> anonymous */
@@ -48,25 +48,33 @@ export function attachUser(req, _res, next) {
 }
 
 /** Resolve the active profile for the request (X-Profile-Id header or default). */
-export function attachProfile(req, _res, next) {
+export async function attachProfile(req, _res, next) {
   req.profileId = null;
   if (!req.user) return next();
-  const wanted = Number(req.headers['x-profile-id'] || 0);
-  let profile = wanted
-    ? one('SELECT * FROM profiles WHERE id = ? AND user_id = ?', wanted, req.user.id)
-    : null;
-  if (!profile) {
-    profile =
-      one('SELECT * FROM profiles WHERE user_id = ? AND is_default = 1', req.user.id) ||
-      one('SELECT * FROM profiles WHERE user_id = ? ORDER BY id LIMIT 1', req.user.id);
+  try {
+    const wanted = Number(req.headers['x-profile-id'] || 0);
+    let profile = wanted
+      ? await one('SELECT * FROM profiles WHERE id = ? AND user_id = ?', wanted, req.user.id)
+      : null;
+    if (!profile) {
+      profile =
+        (await one('SELECT * FROM profiles WHERE user_id = ? AND is_default = 1', req.user.id)) ||
+        (await one('SELECT * FROM profiles WHERE user_id = ? ORDER BY id LIMIT 1', req.user.id));
+    }
+    if (!profile) {
+      const info = await run(
+        'INSERT INTO profiles (user_id, name, is_default) VALUES (?, ?, 1)',
+        req.user.id,
+        'Me'
+      );
+      profile = await one('SELECT * FROM profiles WHERE id = ?', Number(info.lastInsertRowid));
+    }
+    req.profileId = profile.id;
+    req.profile = profile;
+    next();
+  } catch (err) {
+    next(err);
   }
-  if (!profile) {
-    const info = run('INSERT INTO profiles (user_id, name, is_default) VALUES (?, ?, 1)', req.user.id, 'Me');
-    profile = one('SELECT * FROM profiles WHERE id = ?', Number(info.lastInsertRowid));
-  }
-  req.profileId = profile.id;
-  req.profile = profile;
-  next();
 }
 
 export function requireAuth(req, res, next) {

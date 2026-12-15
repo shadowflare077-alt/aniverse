@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: aniverse-api-shadowflare077
+    runtime: docker
+    plan: free
+    rootDir: server
+    dockerfilePath: Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: EXPOSE_RESET_TOKEN
+        value: "false"
+      - key: PUBLIC_BASE_URL
+        value: https://aniverse-api-shadowflare077.onrender.com

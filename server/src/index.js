@@ -2,7 +2,6 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import path from 'node:path';
-import fs from 'node:fs';
 import { attachProfile, attachUser, rateLimit } from './auth.js';
 import authRoutes from './routes/auth.js';
 import catalogRoutes from './routes/catalog.js';
@@ -11,6 +10,7 @@ import adminRoutes, { UPLOAD_DIR } from './routes/admin.js';
 import premiumRoutes from './routes/premium.js';
 import { HLS_ROOT, ffmpegAvailable } from './media.js';
 import { ensureSeed } from './seed.js';
+import { one } from './db.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
@@ -30,8 +30,13 @@ app.use('/api/library', libraryRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/premium', premiumRoutes);
 
-app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', ffmpeg: ffmpegAvailable(), time: new Date().toISOString() });
+app.get('/api/health', async (_req, res) => {
+  try {
+    await one('SELECT 1 AS ok');
+    res.json({ status: 'ok', database: 'up', ffmpeg: ffmpegAvailable(), time: new Date().toISOString() });
+  } catch (err) {
+    res.status(503).json({ status: 'error', database: 'down', error: err.message });
+  }
 });
 
 // Public media. HLS playlists and uploads are served with HTTP range support by express.static.
@@ -53,7 +58,14 @@ app.use((err, _req, res, _next) => {
   res.status(status).json({ error: status === 500 ? 'Internal server error' : err.message });
 });
 
-if (process.env.SKIP_SEED !== 'true') ensureSeed();
+if (process.env.SKIP_SEED !== 'true') {
+  try {
+    await ensureSeed();
+  } catch (err) {
+    console.error('[seed] failed:', err);
+    process.exit(1);
+  }
+}
 
 const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`AniVerse API running on http://localhost:${PORT}`);

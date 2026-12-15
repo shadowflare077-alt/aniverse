@@ -1,14 +1,31 @@
 /**
  * End-to-end smoke test for the AniVerse API.
- * Starts the real server on a temp database, then exercises auth, catalog,
- * watchlist, progress, ratings, reports and admin permissions.
- * Run: npm test  (from the server folder)
+ * Needs a PostgreSQL database. Set TEST_DATABASE_URL to a disposable database:
+ * the test clears its public schema, starts the real server on a temp upload
+ * folder, then exercises auth, catalog, watchlist, progress, ratings, reports,
+ * premium and admin permissions.
+ * Run: TEST_DATABASE_URL=postgres://... npm test  (from the server folder)
  */
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import pg from 'pg';
+
+const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
+if (!TEST_DATABASE_URL) {
+  console.error('TEST_DATABASE_URL is required (use a disposable PostgreSQL database).');
+  process.exit(1);
+}
+
+const isLocalDb = /(^|@)(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(TEST_DATABASE_URL);
+const testPool = new pg.Pool({
+  connectionString: TEST_DATABASE_URL,
+  ssl: isLocalDb ? false : { rejectUnauthorized: false },
+  max: 2,
+});
+await testPool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
 
 const PORT = 4199;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -19,7 +36,7 @@ const child = spawn(process.execPath, ['src/index.js'], {
   env: {
     ...process.env,
     PORT: String(PORT),
-    DATA_DIR: dataDir,
+    DATABASE_URL: TEST_DATABASE_URL,
     UPLOAD_DIR: path.join(dataDir, 'uploads'),
     HLS_DIR: path.join(dataDir, 'hls'),
     JWT_SECRET: 'test-secret',
@@ -318,6 +335,12 @@ try {
 } finally {
   child.kill('SIGTERM');
   await wait(300);
+  try {
+    await testPool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  } catch {
+    /* best effort cleanup */
+  }
+  await testPool.end();
   fs.rmSync(dataDir, { recursive: true, force: true });
   process.exit(process.exitCode || 0);
 }
