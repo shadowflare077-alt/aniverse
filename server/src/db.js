@@ -194,26 +194,8 @@ export async function one(sql, ...params) {
 }
 
 export async function run(sql, ...params) {
-  let text = sql;
-  if (
-    /^\s*insert\b/i.test(text) &&
-    !/\breturning\b/i.test(text) &&
-    !/\bON\s+CONFLICT\s+DO\s+NOTHING\b/i.test(text)
-  ) {
-    text = `${text.trimEnd()} RETURNING id`;
-  }
-  let result;
-  try {
-    result = await pool.query(toPg(text), params);
-  } catch (err) {
-    // Tables without an id column (ratings) reject RETURNING id. Run again without it.
-    if (err.code === '42703' && /\bRETURNING id$/i.test(text)) {
-      result = await pool.query(toPg(sql), params);
-    } else {
-      throw err;
-    }
-  }
-  return { lastInsertRowid: result.rows[0]?.id, changes: result.rowCount };
+  const result = await pool.query(toPg(sql), params);
+  return { lastInsertRowid: result.rows[0]?.id ?? null, changes: result.rowCount };
 }
 
 export function nowIso() {

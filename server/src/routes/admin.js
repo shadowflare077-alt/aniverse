@@ -69,7 +69,7 @@ router.post('/genres', ah(async (req, res) => {
   const name = String(req.body?.name || '').trim();
   if (!name) return res.status(400).json({ error: 'Genre name required' });
   try {
-    const info = await run('INSERT INTO genres (name) VALUES (?)', name);
+    const info = await run('INSERT INTO genres (name) VALUES (?) RETURNING id', name);
     res.status(201).json({ id: Number(info.lastInsertRowid), name });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'Genre already exists' });
@@ -131,7 +131,7 @@ router.post('/titles', ah(async (req, res) => {
   if (!String(b.title || '').trim()) return res.status(400).json({ error: 'Title is required' });
   const info = await run(
     `INSERT INTO titles (type, title, description, poster_url, banner_url, year, language, rating, age_rating, status, featured)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     (b.type || 'ANIME').toUpperCase(),
     String(b.title).trim(),
     b.description || null,
@@ -187,7 +187,7 @@ router.post('/titles/:id/seasons', ah(async (req, res) => {
   if (!(number > 0)) return res.status(400).json({ error: 'Season number required' });
   try {
     const info = await run(
-      'INSERT INTO seasons (title_id, number, name) VALUES (?, ?, ?)',
+      'INSERT INTO seasons (title_id, number, name) VALUES (?, ?, ?) RETURNING id',
       titleId,
       number,
       req.body?.name || `Season ${number}`
@@ -218,7 +218,7 @@ router.post('/episodes', ah(async (req, res) => {
   const info = await run(
     `INSERT INTO episodes (title_id, season_id, number, name, description, thumbnail_url, duration_sec,
        video_url, hls_url, subtitles, audios, published)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     titleId,
     num(b.seasonId),
     Number(b.number) || 1,
@@ -275,7 +275,7 @@ router.post('/upload', (req, res) => {
       if (kind === 'images') return res.status(201).json({ url, kind: 'image' });
 
       const info = await run(
-        'INSERT INTO media_assets (filename, original_name, url, status, size_bytes) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO media_assets (filename, original_name, url, status, size_bytes) VALUES (?, ?, ?, ?, ?) RETURNING id',
         req.file.filename,
         req.file.originalname,
         url,

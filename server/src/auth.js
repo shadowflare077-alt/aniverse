@@ -63,7 +63,7 @@ export async function attachProfile(req, _res, next) {
     }
     if (!profile) {
       const info = await run(
-        'INSERT INTO profiles (user_id, name, is_default) VALUES (?, ?, 1)',
+        'INSERT INTO profiles (user_id, name, is_default) VALUES (?, ?, 1) RETURNING id',
         req.user.id,
         'Me'
       );

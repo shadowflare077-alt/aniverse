@@ -49,7 +49,7 @@ export async function createOrder(userId, planId) {
   let reference = newReference();
   while (await one('SELECT id FROM premium_orders WHERE reference = ?', reference)) reference = newReference();
   const info = await run(
-    'INSERT INTO premium_orders (user_id, plan, amount_inr, reference) VALUES (?, ?, ?, ?)',
+    'INSERT INTO premium_orders (user_id, plan, amount_inr, reference) VALUES (?, ?, ?, ?) RETURNING id',
     userId,
     plan.id,
     plan.amountInr,

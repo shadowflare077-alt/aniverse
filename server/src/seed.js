@@ -96,7 +96,7 @@ export async function ensureSeed() {
   for (const t of TITLES) {
     const info = await run(
       `INSERT INTO titles (type, title, description, poster_url, banner_url, year, language, rating, age_rating, status, featured, views)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PUBLISHED', ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PUBLISHED', ?, ?) RETURNING id`,
       t.type,
       t.title,
       t.description,
@@ -125,7 +125,7 @@ export async function ensureSeed() {
     let epNumber = 0;
     for (const season of t.seasons) {
       const s = await run(
-        'INSERT INTO seasons (title_id, number, name) VALUES (?, ?, ?)',
+        'INSERT INTO seasons (title_id, number, name) VALUES (?, ?, ?) RETURNING id',
         titleId,
         season.number,
         `Season ${season.number}`

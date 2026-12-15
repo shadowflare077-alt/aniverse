@@ -36,7 +36,7 @@ router.post('/register', ah(async (req, res) => {
 
   const hash = await hashPassword(password);
   const info = await run(
-    'INSERT INTO users (email, password_hash, name) VALUES (?, ?, ?)',
+    'INSERT INTO users (email, password_hash, name) VALUES (?, ?, ?) RETURNING id',
     String(email).toLowerCase(),
     hash,
     name || String(email).split('@')[0]
@@ -142,7 +142,7 @@ router.post('/profiles', requireAuth, ah(async (req, res) => {
   const count = (await one('SELECT COUNT(*) AS c FROM profiles WHERE user_id = ?', req.user.id)).c;
   if (count >= 5) return res.status(400).json({ error: 'Maximum 5 profiles per account' });
   const info = await run(
-    'INSERT INTO profiles (user_id, name, avatar, is_kids) VALUES (?, ?, ?, ?)',
+    'INSERT INTO profiles (user_id, name, avatar, is_kids) VALUES (?, ?, ?, ?) RETURNING id',
     req.user.id,
     name.slice(0, 30),
     req.body?.avatar || null,
