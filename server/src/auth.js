@@ -35,16 +35,19 @@ export async function attachUser(req, _res, next) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   req.user = null;
-  if (token) {
-    try {
-      const payload = jwt.verify(token, JWT_SECRET);
-      const user = await one('SELECT * FROM users WHERE id = ?', payload.sub);
-      if (user) req.user = user;
-    } catch {
-      /* invalid token -> anonymous */
-    }
+  if (!token) return next();
+  let payload;
+  try {
+    payload = jwt.verify(token, JWT_SECRET);
+  } catch {
+    return next(); // invalid token -> anonymous
   }
-  next();
+  try {
+    req.user = (await one('SELECT * FROM users WHERE id = ?', payload.sub)) || null;
+    next();
+  } catch (err) {
+    next(err);
+  }
 }
 
 /** Resolve the active profile for the request (X-Profile-Id header or default). */
@@ -62,12 +65,12 @@ export async function attachProfile(req, _res, next) {
         (await one('SELECT * FROM profiles WHERE user_id = ? ORDER BY id LIMIT 1', req.user.id));
     }
     if (!profile) {
-      const info = await run(
+      const id = await run(
         'INSERT INTO profiles (user_id, name, is_default) VALUES (?, ?, 1) RETURNING id',
         req.user.id,
         'Me'
       );
-      profile = await one('SELECT * FROM profiles WHERE id = ?', Number(info.lastInsertRowid));
+      profile = await one('SELECT * FROM profiles WHERE id = ?', id);
     }
     req.profileId = profile.id;
     req.profile = profile;

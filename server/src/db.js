@@ -179,8 +179,6 @@ CREATE TABLE IF NOT EXISTS premium_orders (
 CREATE INDEX IF NOT EXISTS idx_titles_status ON titles(status);
 CREATE INDEX IF NOT EXISTS idx_episodes_title ON episodes(title_id);
 CREATE INDEX IF NOT EXISTS idx_history_user ON history(user_id, profile_id);
-
-ALTER TABLE users ADD COLUMN IF NOT EXISTS premium_until TEXT;
 `);
 
 export async function q(sql, ...params) {
@@ -193,9 +191,10 @@ export async function one(sql, ...params) {
   return result.rows[0] || null;
 }
 
+/** Run an INSERT/UPDATE/DELETE. Returns the new id when the SQL has RETURNING id, else null. */
 export async function run(sql, ...params) {
   const result = await pool.query(toPg(sql), params);
-  return { lastInsertRowid: result.rows[0]?.id ?? null, changes: result.rowCount };
+  return result.rows[0]?.id ?? null;
 }
 
 export function nowIso() {

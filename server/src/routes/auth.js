@@ -35,13 +35,13 @@ router.post('/register', ah(async (req, res) => {
   if (exists) return res.status(409).json({ error: 'Email already registered' });
 
   const hash = await hashPassword(password);
-  const info = await run(
+  const id = await run(
     'INSERT INTO users (email, password_hash, name) VALUES (?, ?, ?) RETURNING id',
     String(email).toLowerCase(),
     hash,
     name || String(email).split('@')[0]
   );
-  const user = await one('SELECT * FROM users WHERE id = ?', Number(info.lastInsertRowid));
+  const user = await one('SELECT * FROM users WHERE id = ?', id);
   await run('INSERT INTO profiles (user_id, name, is_default) VALUES (?, ?, 1)', user.id, user.name || 'Me');
   res.status(201).json(await createSession(user));
 }));
@@ -141,14 +141,14 @@ router.post('/profiles', requireAuth, ah(async (req, res) => {
   if (!name) return res.status(400).json({ error: 'Profile name required' });
   const count = (await one('SELECT COUNT(*) AS c FROM profiles WHERE user_id = ?', req.user.id)).c;
   if (count >= 5) return res.status(400).json({ error: 'Maximum 5 profiles per account' });
-  const info = await run(
+  const id = await run(
     'INSERT INTO profiles (user_id, name, avatar, is_kids) VALUES (?, ?, ?, ?) RETURNING id',
     req.user.id,
     name.slice(0, 30),
     req.body?.avatar || null,
     req.body?.isKids ? 1 : 0
   );
-  res.status(201).json({ id: Number(info.lastInsertRowid), name, isKids: !!req.body?.isKids });
+  res.status(201).json({ id, name, isKids: !!req.body?.isKids });
 }));
 
 router.delete('/profiles/:id', requireAuth, ah(async (req, res) => {

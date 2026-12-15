@@ -94,7 +94,7 @@ export async function ensureSeed() {
 
   let videoIndex = 0;
   for (const t of TITLES) {
-    const info = await run(
+    const titleId = await run(
       `INSERT INTO titles (type, title, description, poster_url, banner_url, year, language, rating, age_rating, status, featured, views)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PUBLISHED', ?, ?) RETURNING id`,
       t.type,
@@ -109,7 +109,6 @@ export async function ensureSeed() {
       t.featured ? 1 : 0,
       Math.floor(Math.random() * 9000) + 800
     );
-    const titleId = Number(info.lastInsertRowid);
     for (const name of t.genres) {
       const g = await one('SELECT id FROM genres WHERE name = ?', name);
       if (g) {
@@ -124,13 +123,12 @@ export async function ensureSeed() {
     let createdEpisodes = 0;
     let epNumber = 0;
     for (const season of t.seasons) {
-      const s = await run(
+      const seasonId = await run(
         'INSERT INTO seasons (title_id, number, name) VALUES (?, ?, ?) RETURNING id',
         titleId,
         season.number,
         `Season ${season.number}`
       );
-      const seasonId = Number(s.lastInsertRowid);
       for (let i = 1; i <= season.episodes; i += 1) {
         epNumber += 1;
         createdEpisodes += 1;

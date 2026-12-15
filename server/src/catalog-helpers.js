@@ -29,7 +29,7 @@ export function mapTitle(row) {
   };
 }
 
-export function mapEpisode(row) {
+function mapEpisode(row) {
   if (!row) return null;
   return {
     id: row.id,
@@ -76,9 +76,4 @@ export async function getTitleDetail(id) {
     ratingCount: ratings?.c || 0,
     userRating: ratings?.avg ? Math.round(ratings.avg * 10) / 10 : null,
   };
-}
-
-export async function isPublished(id) {
-  const row = await one('SELECT status FROM titles WHERE id = ?', id);
-  return row?.status === 'PUBLISHED';
 }

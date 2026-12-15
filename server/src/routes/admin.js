@@ -69,8 +69,8 @@ router.post('/genres', ah(async (req, res) => {
   const name = String(req.body?.name || '').trim();
   if (!name) return res.status(400).json({ error: 'Genre name required' });
   try {
-    const info = await run('INSERT INTO genres (name) VALUES (?) RETURNING id', name);
-    res.status(201).json({ id: Number(info.lastInsertRowid), name });
+    const id = await run('INSERT INTO genres (name) VALUES (?) RETURNING id', name);
+    res.status(201).json({ id, name });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'Genre already exists' });
     throw err;
@@ -129,7 +129,7 @@ async function syncGenres(titleId, genreIds) {
 router.post('/titles', ah(async (req, res) => {
   const b = req.body || {};
   if (!String(b.title || '').trim()) return res.status(400).json({ error: 'Title is required' });
-  const info = await run(
+  const id = await run(
     `INSERT INTO titles (type, title, description, poster_url, banner_url, year, language, rating, age_rating, status, featured)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     (b.type || 'ANIME').toUpperCase(),
@@ -144,7 +144,6 @@ router.post('/titles', ah(async (req, res) => {
     b.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
     b.featured ? 1 : 0
   );
-  const id = Number(info.lastInsertRowid);
   await syncGenres(id, b.genreIds);
   res.status(201).json(await getTitleDetail(id));
 }));
@@ -186,13 +185,13 @@ router.post('/titles/:id/seasons', ah(async (req, res) => {
   const number = Number(req.body?.number);
   if (!(number > 0)) return res.status(400).json({ error: 'Season number required' });
   try {
-    const info = await run(
+    const id = await run(
       'INSERT INTO seasons (title_id, number, name) VALUES (?, ?, ?) RETURNING id',
       titleId,
       number,
       req.body?.name || `Season ${number}`
     );
-    res.status(201).json({ id: Number(info.lastInsertRowid), number, name: req.body?.name || `Season ${number}` });
+    res.status(201).json({ id, number, name: req.body?.name || `Season ${number}` });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'Season already exists' });
     throw err;
@@ -215,7 +214,7 @@ router.post('/episodes', ah(async (req, res) => {
   if (!(await one('SELECT id FROM titles WHERE id = ?', titleId))) {
     return res.status(404).json({ error: 'Title not found' });
   }
-  const info = await run(
+  const id = await run(
     `INSERT INTO episodes (title_id, season_id, number, name, description, thumbnail_url, duration_sec,
        video_url, hls_url, subtitles, audios, published)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
@@ -232,7 +231,7 @@ router.post('/episodes', ah(async (req, res) => {
     JSON.stringify(b.audios || []),
     b.published === false ? 0 : 1
   );
-  res.status(201).json({ id: Number(info.lastInsertRowid) });
+  res.status(201).json({ id });
 }));
 
 router.patch('/episodes/:id', ah(async (req, res) => {
@@ -274,7 +273,7 @@ router.post('/upload', (req, res) => {
       const url = `/media/${kind}/${req.file.filename}`;
       if (kind === 'images') return res.status(201).json({ url, kind: 'image' });
 
-      const info = await run(
+      const assetId = await run(
         'INSERT INTO media_assets (filename, original_name, url, status, size_bytes) VALUES (?, ?, ?, ?, ?) RETURNING id',
         req.file.filename,
         req.file.originalname,
@@ -282,7 +281,7 @@ router.post('/upload', (req, res) => {
         'UPLOADED',
         req.file.size
       );
-      res.status(201).json({ assetId: Number(info.lastInsertRowid), url, kind: 'video', status: 'UPLOADED' });
+      res.status(201).json({ assetId, url, kind: 'video', status: 'UPLOADED' });
     } catch (e) {
       console.error('[upload]', e);
       res.status(500).json({ error: 'Upload failed' });
