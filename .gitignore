@@ -1,0 +1,29 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# Runtime data
+server/data/
+server/storage/uploads/*
+server/storage/hls/*
+!server/storage/uploads/.gitkeep
+!server/storage/hls/.gitkeep
+!server/storage/uploads/videos/
+!server/storage/uploads/videos/demo.mp4
+server/.env
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/keystore.properties
+android/*.jks
+android/captures/
+.cxx/
+
+# OS / editors
+.DS_Store
+*.log

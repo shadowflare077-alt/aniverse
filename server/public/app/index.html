@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AniVerse</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="#" id="logo">Ani<span>Verse</span></a>
+    <input id="search" type="search" placeholder="Search anime and movies" aria-label="Search" />
+    <div class="top-actions">
+      <button class="btn ghost" id="mylist-btn">My list</button>
+      <button class="btn ghost" id="auth-btn">Log in</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="hero" class="hero hidden">
+      <div class="hero-media"></div>
+      <div class="hero-content">
+        <p class="eyebrow" id="hero-eyebrow">FEATURED</p>
+        <h1 id="hero-title"></h1>
+        <p id="hero-meta" class="muted"></p>
+        <p id="hero-desc" class="hero-desc"></p>
+        <div class="row">
+          <button class="btn primary" id="hero-play">▶ Watch now</button>
+          <button class="btn" id="hero-info">More info</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="rows" class="rows"></section>
+    <section id="auth" class="auth hidden">
+      <div class="auth-card">
+        <h2 id="auth-title">Log in</h2>
+        <form id="auth-form">
+          <input id="auth-name" type="text" placeholder="Name" class="hidden" />
+          <input id="auth-email" type="email" placeholder="Email" required />
+          <input id="auth-password" type="password" placeholder="Password (min 8 characters)" required />
+          <button class="btn primary w-full" type="submit" id="auth-submit">Log in</button>
+          <p class="error" id="auth-error"></p>
+        </form>
+        <button class="link" id="auth-toggle">Create an account</button>
+      </div>
+    </section>
+    <div id="empty" class="empty hidden">No results.</div>
+  </main>
+
+  <!-- details -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-card">
+      <button class="modal-close" id="modal-close">×</button>
+      <div class="modal-media" id="modal-media"></div>
+      <div class="modal-body">
+        <h2 id="modal-title"></h2>
+        <p class="muted" id="modal-meta"></p>
+        <p id="modal-desc"></p>
+        <div class="row">
+          <button class="btn primary" id="modal-play">▶ Play</button>
+          <button class="btn" id="modal-list">+ Watchlist</button>
+        </div>
+        <div id="modal-episodes" class="episodes"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- player -->
+  <div id="player" class="player hidden">
+    <video id="video" controls playsinline></video>
+    <div class="player-bar">
+      <span id="player-title" class="muted"></span>
+      <button class="btn ghost" id="player-close">Close</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
