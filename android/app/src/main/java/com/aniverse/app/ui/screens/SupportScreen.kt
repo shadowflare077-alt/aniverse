@@ -34,8 +34,20 @@ import com.aniverse.app.ui.theme.AniMuted
 import com.aniverse.app.ui.theme.AniOrange
 import com.aniverse.app.ui.theme.AniPurple
 import kotlinx.coroutines.launch
+import java.net.URLEncoder
 
 private data class UiPlan(val id: String, val name: String, val priceInr: Int, val note: String)
+
+/** Encode one UPI query value. Spaces become %20 and special characters are escaped. */
+internal fun upiEncode(value: String): String =
+    URLEncoder.encode(value.trim(), Charsets.UTF_8.name()).replace("+", "%20")
+
+/** Build the UPI payment link with pa, pn and tn properly URL-encoded. */
+internal fun buildUpiPayUri(upiId: String, upiName: String, amountInr: Int, note: String): String =
+    "upi://pay?pa=${upiEncode(upiId)}" +
+        "&pn=${upiEncode(upiName)}" +
+        "&am=$amountInr&cu=INR" +
+        "&tn=${upiEncode(note)}"
 
 @Composable
 fun SupportScreen(nav: NavHostController) {
@@ -93,10 +105,12 @@ fun SupportScreen(nav: NavHostController) {
             Repo.startPremium(plan.id)
                 .onSuccess { created ->
                     order = created
-                    val upi = "upi://pay?pa=${Uri.encode(upiId)}" +
-                        "&pn=${Uri.encode(upiName)}" +
-                        "&am=${created.amountInr}&cu=INR" +
-                        "&tn=${Uri.encode("AniVerse ${created.reference}")}"
+                    val upi = buildUpiPayUri(
+                        upiId = upiId,
+                        upiName = upiName,
+                        amountInr = created.amountInr,
+                        note = "AniVerse ${created.reference}",
+                    )
                     try {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(upi)))
                         message = "Pay ₹${created.amountInr} with the note ${created.reference}. " +
