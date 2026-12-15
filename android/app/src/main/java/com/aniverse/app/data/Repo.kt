@@ -140,6 +140,9 @@ object Repo {
     suspend fun claimPremium(utr: String, reference: String?) =
         call { api.claimPremium(ClaimPremiumRequest(utr, reference)) }
 
+    suspend fun sendSupport(name: String, email: String, message: String) =
+        call { api.sendSupport(SupportRequest(name = name, email = email, message = message)) }
+
     /**
      * The server is the only source of truth for premium. The app never turns it
      * on by itself, so a local tap cannot unlock the ad-free state.

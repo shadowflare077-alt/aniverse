@@ -46,6 +46,10 @@ interface ApiService {
     @POST("api/premium/claim")
     suspend fun claimPremium(@Body body: ClaimPremiumRequest): MessageResponse
 
+    /* support */
+    @POST("api/support")
+    suspend fun sendSupport(@Body body: SupportRequest): MessageResponse
+
     /* catalog */
     @GET("api/catalog/home")
     suspend fun home(): HomeFeed

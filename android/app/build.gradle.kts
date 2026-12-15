@@ -14,8 +14,8 @@ android {
         applicationId = "com.aniverse.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.0.7"
+        versionCode = 9
+        versionName = "1.0.8"
 
         // Configurable without source edits (see gradle.properties or -P flags)
         val apiBaseUrl = (project.findProperty("apiBaseUrl") as String?) ?: "http://10.0.2.2:4000/"

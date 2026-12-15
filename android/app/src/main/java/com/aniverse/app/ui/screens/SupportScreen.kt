@@ -65,6 +65,13 @@ fun SupportScreen(nav: NavHostController) {
     var config by remember { mutableStateOf<PremiumConfig?>(null) }
     var selectedPlanId by remember { mutableStateOf<String?>(null) }
 
+    var supportName by remember { mutableStateOf("") }
+    var supportEmailInput by remember { mutableStateOf("") }
+    var supportText by remember { mutableStateOf("") }
+    var supportBusy by remember { mutableStateOf(false) }
+    var supportResult by remember { mutableStateOf<String?>(null) }
+    var supportError by remember { mutableStateOf<String?>(null) }
+
     val upiId = config?.upiId?.takeIf { it.isNotBlank() } ?: Monetization.SUPPORT_UPI_ID
     val upiName = config?.upiName?.takeIf { it.isNotBlank() } ?: Monetization.SUPPORT_UPI_NAME
     val supportEmail = config?.email?.takeIf { it.isNotBlank() } ?: Monetization.SUPPORT_EMAIL
@@ -90,6 +97,27 @@ fun SupportScreen(nav: NavHostController) {
                     order = it.pendingOrder
                 }
                 .onFailure { error = it.message }
+        }
+    }
+
+    fun sendSupportMessage() {
+        if (supportText.isBlank()) {
+            supportError = "Write a message first."
+            return
+        }
+        supportError = null
+        supportResult = null
+        supportBusy = true
+        scope.launch {
+            Repo.sendSupport(
+                name = supportName.trim(),
+                email = supportEmailInput.trim(),
+                message = supportText.trim(),
+            ).onSuccess {
+                supportResult = it.message.ifBlank { "Message sent. We will reply soon." }
+                supportText = ""
+            }.onFailure { supportError = it.message }
+            supportBusy = false
         }
     }
 
@@ -321,6 +349,47 @@ fun SupportScreen(nav: NavHostController) {
         Spacer(Modifier.height(24.dp))
         Text("Other ways to support", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
+        Text("Send a message to us", style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = supportName,
+            onValueChange = { supportName = it.take(60) },
+            label = { Text("Name (optional)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = supportEmailInput,
+            onValueChange = { supportEmailInput = it.take(120) },
+            label = { Text("Your email (optional, for reply)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = supportText,
+            onValueChange = { supportText = it.take(2000) },
+            label = { Text("Message") },
+            modifier = Modifier.fillMaxWidth().height(120.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(
+            enabled = !supportBusy,
+            onClick = { sendSupportMessage() },
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (supportBusy) "Sending..." else "Send message") }
+        supportResult?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+        }
+        supportError?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+
+        Spacer(Modifier.height(12.dp))
         OutlinedButton(
             onClick = {
                 val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$supportEmail"))
@@ -328,7 +397,7 @@ fun SupportScreen(nav: NavHostController) {
                 runCatching { context.startActivity(intent) }
             },
             shape = RoundedCornerShape(10.dp),
-        ) { Text("Email $supportEmail") }
+        ) { Text("Or email $supportEmail") }
 
         Spacer(Modifier.height(8.dp))
         OutlinedButton(

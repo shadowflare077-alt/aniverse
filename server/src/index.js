@@ -8,6 +8,7 @@ import catalogRoutes from './routes/catalog.js';
 import libraryRoutes from './routes/library.js';
 import adminRoutes, { UPLOAD_DIR } from './routes/admin.js';
 import premiumRoutes from './routes/premium.js';
+import supportRoutes from './routes/support.js';
 import { HLS_ROOT, ffmpegAvailable } from './media.js';
 import { ensureSeed } from './seed.js';
 import { one } from './db.js';
@@ -29,6 +30,7 @@ app.use('/api/catalog', catalogRoutes);
 app.use('/api/library', libraryRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/premium', premiumRoutes);
+app.use('/api/support', supportRoutes);
 
 app.get('/api/health', async (_req, res) => {
   try {

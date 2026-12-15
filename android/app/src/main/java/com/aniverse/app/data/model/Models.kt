@@ -188,3 +188,4 @@ data class ProgressRequest(val episodeId: Int, val positionSec: Double, val dura
 data class RatingRequest(val titleId: Int, val score: Int)
 data class ReportRequest(val titleId: Int, val reason: String)
 data class CreateProfileRequest(val name: String, val isKids: Boolean = false)
+data class SupportRequest(val name: String = "", val email: String = "", val subject: String = "Brijanime support", val message: String)
