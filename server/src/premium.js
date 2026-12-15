@@ -10,7 +10,7 @@ export const PLANS = {
 /** Where the money goes. Override with env vars in production. */
 export const SUPPORT = {
   upiId: process.env.SUPPORT_UPI_ID || 'aniverse@upi',
-  upiName: process.env.SUPPORT_UPI_NAME || 'AniKatha',
+  upiName: process.env.SUPPORT_UPI_NAME || 'Brijanime',
   email: process.env.SUPPORT_EMAIL || 'support@aniverse.app',
 };
 

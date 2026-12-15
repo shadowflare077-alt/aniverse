@@ -82,7 +82,7 @@ fun ProfileScreen(nav: NavHostController, vm: ProfileViewModel = viewModel()) {
                         }
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            me?.user?.name ?: "AniKatha user",
+                            me?.user?.name ?: "Brijanime user",
                             style = MaterialTheme.typography.titleLarge,
                         )
                         Text(me?.user?.email.orEmpty(), color = AniMuted, style = MaterialTheme.typography.bodySmall)
@@ -130,7 +130,7 @@ fun ProfileScreen(nav: NavHostController, vm: ProfileViewModel = viewModel()) {
                     ) {
                         Icon(Icons.Filled.Star, contentDescription = null, tint = AniOrange)
                         Spacer(Modifier.width(12.dp))
-                        Text("AniKatha Premium", modifier = Modifier.weight(1f))
+                        Text("Brijanime Premium", modifier = Modifier.weight(1f))
                         Text("Remove ads", color = AniMuted, fontSize = 12.sp)
                     }
                 }

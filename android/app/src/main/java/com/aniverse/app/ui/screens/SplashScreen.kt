@@ -52,7 +52,7 @@ fun SplashScreen(loggedIn: Boolean, onFinished: (loggedIn: Boolean) -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
                 painter = painterResource(R.drawable.ic_aniverse_logo),
-                contentDescription = "AniKatha logo",
+                contentDescription = "Brijanime logo",
                 modifier = Modifier
                     .size(132.dp)
                     .scale(pulse)

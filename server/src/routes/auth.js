@@ -21,7 +21,7 @@ async function createSession(user) {
   await run(
     `INSERT INTO notifications (user_id, title, body) VALUES (?, ?, ?)`,
     user.id,
-    'Welcome to AniKatha',
+    'Welcome to Brijanime',
     'Your account is ready. Start watching now.'
   );
   return { token: signToken(user), user: publicUser(user) };

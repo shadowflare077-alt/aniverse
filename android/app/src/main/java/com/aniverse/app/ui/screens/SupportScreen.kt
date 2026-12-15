@@ -109,7 +109,7 @@ fun SupportScreen(nav: NavHostController) {
                         upiId = upiId,
                         upiName = upiName,
                         amountInr = created.amountInr,
-                        note = "AniKatha ${created.reference}",
+                        note = "Brijanime ${created.reference}",
                     )
                     try {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(upi)))
@@ -148,7 +148,7 @@ fun SupportScreen(nav: NavHostController) {
             IconButton(onClick = { nav.popBackStack() }) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
             }
-            Text("AniKatha Premium", style = MaterialTheme.typography.headlineMedium)
+            Text("Brijanime Premium", style = MaterialTheme.typography.headlineMedium)
         }
 
         Spacer(Modifier.height(8.dp))
@@ -324,7 +324,7 @@ fun SupportScreen(nav: NavHostController) {
         OutlinedButton(
             onClick = {
                 val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$supportEmail"))
-                    .putExtra(Intent.EXTRA_SUBJECT, "AniKatha support")
+                    .putExtra(Intent.EXTRA_SUBJECT, "Brijanime support")
                 runCatching { context.startActivity(intent) }
             },
             shape = RoundedCornerShape(10.dp),
