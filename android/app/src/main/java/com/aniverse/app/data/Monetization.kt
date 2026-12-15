@@ -21,7 +21,7 @@ object Monetization {
 
     /** TODO: put your real UPI ID here, for example "yourname@okhdfcbank". */
     const val SUPPORT_UPI_ID = "aniverse@upi"
-    const val SUPPORT_UPI_NAME = "AniVerse"
+    const val SUPPORT_UPI_NAME = "AniKatha"
 
     /** Where users write to you about payments. */
     const val SUPPORT_EMAIL = "support@aniverse.app"
