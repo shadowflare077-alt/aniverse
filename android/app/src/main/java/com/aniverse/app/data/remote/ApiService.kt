@@ -34,6 +34,9 @@ interface ApiService {
     suspend fun createProfile(@Body body: CreateProfileRequest): Profile
 
     /* premium */
+    @GET("api/premium/config")
+    suspend fun premiumConfig(): PremiumConfig
+
     @GET("api/premium/status")
     suspend fun premiumStatus(): PremiumStatus
 

@@ -134,6 +134,7 @@ object Repo {
 
     /* ------------------------------- premium -------------------------------- */
 
+    suspend fun premiumConfig() = call { api.premiumConfig() }
     suspend fun premiumStatus() = call { api.premiumStatus() }
     suspend fun startPremium(plan: String) = call { api.startPremium(StartPremiumRequest(plan)) }
     suspend fun claimPremium(utr: String, reference: String?) =

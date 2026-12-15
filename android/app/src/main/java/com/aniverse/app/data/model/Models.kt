@@ -54,6 +54,15 @@ data class StartPremiumRequest(val plan: String)
 
 data class ClaimPremiumRequest(val utr: String, val reference: String? = null)
 
+data class PlanInfo(val id: String = "", val name: String = "", val amountInr: Int = 0, val days: Int = 0)
+
+data class PremiumConfig(
+    val upiId: String = "",
+    val upiName: String = "",
+    val email: String = "",
+    val plans: List<PlanInfo> = emptyList(),
+)
+
 /* --------------------------------- catalog -------------------------------- */
 data class Genre(val id: Int = 0, val name: String = "")
 

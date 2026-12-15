@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,11 +28,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.aniverse.app.data.Monetization
 import com.aniverse.app.data.Repo
+import com.aniverse.app.data.model.PremiumConfig
 import com.aniverse.app.data.model.PremiumOrder
 import com.aniverse.app.ui.theme.AniMuted
 import com.aniverse.app.ui.theme.AniOrange
 import com.aniverse.app.ui.theme.AniPurple
 import kotlinx.coroutines.launch
+
+private data class UiPlan(val id: String, val name: String, val priceInr: Int, val note: String)
 
 @Composable
 fun SupportScreen(nav: NavHostController) {
@@ -46,6 +50,25 @@ fun SupportScreen(nav: NavHostController) {
     var utr by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var config by remember { mutableStateOf<PremiumConfig?>(null) }
+    var selectedPlanId by remember { mutableStateOf<String?>(null) }
+
+    val upiId = config?.upiId?.takeIf { it.isNotBlank() } ?: Monetization.SUPPORT_UPI_ID
+    val upiName = config?.upiName?.takeIf { it.isNotBlank() } ?: Monetization.SUPPORT_UPI_NAME
+    val supportEmail = config?.email?.takeIf { it.isNotBlank() } ?: Monetization.SUPPORT_EMAIL
+    val plans: List<UiPlan> = remember(config) {
+        val fromServer = config?.plans.orEmpty().map {
+            UiPlan(
+                id = it.id,
+                name = it.name,
+                priceInr = it.amountInr,
+                note = if (it.days == 365) "Ads off for 12 months" else "Ads off for ${it.days} days",
+            )
+        }
+        if (fromServer.isNotEmpty()) fromServer
+        else Monetization.plans.map { UiPlan(it.name.lowercase(), it.name, it.priceInr, it.note) }
+    }
+    val selectedPlan: UiPlan? = plans.firstOrNull { it.id == selectedPlanId } ?: plans.firstOrNull()
 
     fun refreshStatus() {
         scope.launch {
@@ -58,7 +81,44 @@ fun SupportScreen(nav: NavHostController) {
         }
     }
 
-    LaunchedEffect(Unit) { refreshStatus() }
+    fun pay(plan: UiPlan) {
+        if (!session.isLoggedIn) {
+            error = "Log in first. Premium is added to your account."
+            return
+        }
+        error = null
+        message = null
+        busy = true
+        scope.launch {
+            Repo.startPremium(plan.id)
+                .onSuccess { created ->
+                    order = created
+                    val upi = "upi://pay?pa=${Uri.encode(upiId)}" +
+                        "&pn=${Uri.encode(upiName)}" +
+                        "&am=${created.amountInr}&cu=INR" +
+                        "&tn=${Uri.encode("AniVerse ${created.reference}")}"
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(upi)))
+                        message = "Pay ₹${created.amountInr} with the note ${created.reference}. " +
+                            "Then enter the UPI reference number below."
+                    } catch (_: ActivityNotFoundException) {
+                        clipboard.setText(AnnotatedString(upiId))
+                        message = "No UPI app found. Pay to $upiId " +
+                            "with the note ${created.reference}."
+                    }
+                }
+                .onFailure { error = it.message }
+            busy = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        refreshStatus()
+        Repo.premiumConfig().onSuccess {
+            config = it
+            selectedPlanId = it.plans.firstOrNull()?.id
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -134,59 +194,54 @@ fun SupportScreen(nav: NavHostController) {
         } else {
             Text("Choose a plan", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            Monetization.plans.forEach { plan ->
-                val planId = plan.name.lowercase()
+            plans.forEach { plan ->
+                val selected = selectedPlan?.id == plan.id
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 6.dp)
+                        .clickable(enabled = !busy) { selectedPlanId = plan.id },
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (selected) MaterialTheme.colorScheme.surfaceVariant
+                        else MaterialTheme.colorScheme.surface,
+                    ),
                 ) {
                     Row(
                         modifier = Modifier.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        RadioButton(
+                            selected = selected,
+                            onClick = { selectedPlanId = plan.id },
+                            enabled = !busy,
+                        )
+                        Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
                             Text(plan.name, fontWeight = FontWeight.SemiBold)
                             Text(plan.note, color = AniMuted, fontSize = 12.sp)
                         }
-                        Button(
-                            enabled = !busy,
-                            onClick = {
-                                if (!session.isLoggedIn) {
-                                    error = "Log in first. Premium is added to your account."
-                                    return@Button
-                                }
-                                error = null
-                                message = null
-                                busy = true
-                                scope.launch {
-                                    Repo.startPremium(planId)
-                                        .onSuccess { created ->
-                                            order = created
-                                            val upi = "upi://pay?pa=${Uri.encode(Monetization.SUPPORT_UPI_ID)}" +
-                                                "&pn=${Uri.encode(Monetization.SUPPORT_UPI_NAME)}" +
-                                                "&am=${created.amountInr}&cu=INR" +
-                                                "&tn=${Uri.encode("AniVerse ${created.reference}")}"
-                                            try {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(upi)))
-                                                message = "Pay ₹${created.amountInr} with the note ${created.reference}. " +
-                                                    "Then enter the UPI reference number below."
-                                            } catch (_: ActivityNotFoundException) {
-                                                clipboard.setText(AnnotatedString(Monetization.SUPPORT_UPI_ID))
-                                                message = "No UPI app found. Pay to ${Monetization.SUPPORT_UPI_ID} " +
-                                                    "with the note ${created.reference}."
-                                            }
-                                        }
-                                        .onFailure { error = it.message }
-                                    busy = false
-                                }
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                        ) { Text("₹${plan.priceInr}") }
+                        Text(
+                            "₹${plan.priceInr}",
+                            color = AniOrange,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                        )
                     }
                 }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Button(
+                enabled = !busy && selectedPlan != null,
+                onClick = { selectedPlan?.let { pay(it) } },
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    if (selectedPlan != null) "Pay ₹${selectedPlan.priceInr} with UPI"
+                    else "Choose a plan",
+                )
             }
 
             Spacer(Modifier.height(16.dp))
@@ -254,21 +309,21 @@ fun SupportScreen(nav: NavHostController) {
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = {
-                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${Monetization.SUPPORT_EMAIL}"))
+                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$supportEmail"))
                     .putExtra(Intent.EXTRA_SUBJECT, "AniVerse support")
                 runCatching { context.startActivity(intent) }
             },
             shape = RoundedCornerShape(10.dp),
-        ) { Text("Email ${Monetization.SUPPORT_EMAIL}") }
+        ) { Text("Email $supportEmail") }
 
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = {
-                clipboard.setText(AnnotatedString(Monetization.SUPPORT_UPI_ID))
-                message = "UPI ID copied: ${Monetization.SUPPORT_UPI_ID}"
+                clipboard.setText(AnnotatedString(upiId))
+                message = "UPI ID copied: $upiId"
             },
             shape = RoundedCornerShape(10.dp),
-        ) { Text("Copy UPI ID (${Monetization.SUPPORT_UPI_ID})") }
+        ) { Text("Copy UPI ID ($upiId)") }
 
         if (Monetization.SUPPORT_URL.isNotBlank()) {
             Spacer(Modifier.height(8.dp))

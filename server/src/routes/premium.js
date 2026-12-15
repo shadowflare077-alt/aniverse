@@ -2,9 +2,19 @@ import { Router } from 'express';
 import { one, run, nowIso } from '../db.js';
 import { ah } from '../async-handler.js';
 import { requireAuth } from '../auth.js';
-import { PLANS, createOrder, openOrder, orderView, supporterUntil } from '../premium.js';
+import { PLANS, SUPPORT, createOrder, openOrder, orderView, supporterUntil } from '../premium.js';
 
 const router = Router();
+
+/** Public settings the support screen needs: payment target, email and plans. */
+router.get('/config', (_req, res) => {
+  res.json({
+    upiId: SUPPORT.upiId,
+    upiName: SUPPORT.upiName,
+    email: SUPPORT.email,
+    plans: Object.values(PLANS).map(({ id, name, amountInr, days }) => ({ id, name, amountInr, days })),
+  });
+});
 
 /**
  * Premium is granted only by the server, and only after an administrator marks

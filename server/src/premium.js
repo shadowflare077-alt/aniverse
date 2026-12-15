@@ -7,6 +7,13 @@ export const PLANS = {
   yearly: { id: 'yearly', name: 'Yearly', amountInr: 799, days: 365 },
 };
 
+/** Where the money goes. Override with env vars in production. */
+export const SUPPORT = {
+  upiId: process.env.SUPPORT_UPI_ID || 'aniverse@upi',
+  upiName: process.env.SUPPORT_UPI_NAME || 'AniVerse',
+  email: process.env.SUPPORT_EMAIL || 'support@aniverse.app',
+};
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
