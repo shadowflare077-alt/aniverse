@@ -21,3 +21,9 @@ services:
         value: "false"
       - key: PUBLIC_BASE_URL
         value: https://aniverse-api-shadowflare077.onrender.com
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
